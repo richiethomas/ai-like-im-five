@@ -17,15 +17,28 @@ const allPosts = visiblePosts(await getCollection("posts"));
         <p class="eyebrow">Privacy</p>
         <h1 class="pagehead-title">Privacy policy</h1>
         <p class="pagehead-description">
-          Starter copy describing what a publication may collect and how it is used. Replace it with
-          your own policy before going live.
+          What this site collects, and why.
         </p>
       </header>
 
       <div class="prose">
-        <h2>What is collected</h2>
+        <h2 id="analytics">What is collected</h2>
         <p>
-          This site is statically generated and sets no cookies of its own. If you subscribe to new-post
+          I use PostHog to see how people read this site: which pages they open, where they came from, what they
+          click, how far they scroll, and where they leave. It does not keep your IP address, and it uses no cookies
+          unless you click Accept on the bar at the bottom of the page.
+        </p>
+        <p>
+          If you click Accept, PostHog also records your visits, with anything you type hidden, and sets a cookie
+          that holds a random number so your visits can be linked. The cookie lasts a year. Google Analytics then also counts your
+          visits, with its own cookies that last up to 2 years. Its ad features are off. No thanks changes nothing:
+          your visits are still counted with no cookies.
+        </p>
+        <p>
+          Cloudflare, which hosts this site, also counts page visits with no cookies.
+        </p>
+        <p>
+          If you subscribe to new-post
           emails, your email address is sent to and stored by <a href="https://buttondown.com">Buttondown</a>,
           the newsletter service this site uses. The contact form likewise sends what you submit to the
           configured provider.
@@ -33,15 +46,17 @@ const allPosts = visiblePosts(await getCollection("posts"));
 
         <h2>How it is used</h2>
         <p>
-          Submitted details are used only to reply to you or to send the emails you asked for. They
-          are not sold or shared for advertising. Every newsletter email includes an unsubscribe link,
+          Submitted details are used only to reply to you or to send the emails you asked for. Visit data is used
+          only to see which explanations people read and where they get stuck. None of it is sold or shared for
+          advertising. Every newsletter email includes an unsubscribe link,
           and unsubscribing removes your address from the list.
         </p>
 
         <h2>Your reading preference</h2>
         <p>
           The light or dark reading mode you pick is stored in your browser's local storage under
-          <code>monograph-theme</code>. It never leaves your device and you can clear it at any time.
+          <code>monograph-theme</code>. Your answer on the bar about your visit is stored there too. Neither leaves
+          your device, and you can clear them at any time.
         </p>
 
         <h2>Contact</h2>

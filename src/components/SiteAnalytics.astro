@@ -1,0 +1,227 @@
+---
+/**
+ * Site analytics and the "learn from your visit" bar.
+ *
+ * Every visit is counted by PostHog with no cookies: pages, where people come from, clicks, how far they scroll,
+ * where they leave, and heatmaps. Only Accept on the bar turns on more: PostHog's cookie and recordings of the visit
+ * (everything typed is hidden), and Google Analytics. No thanks keeps the no-cookie count.
+ *
+ * PostHog's cookieless_mode "on_reject" sends nothing at all until the visitor answers
+ * (https://posthog.com/docs/privacy/data-collection), and most visitors never answer a bar. So a visitor who has not
+ * answered starts as one who said no (opt_out_capturing: counted with no cookies), and Accept switches them to full
+ * mode (opt_in_capturing). This is the same set-up as the PipePanda, SyncSquirrel, and FormFerret sites.
+ *
+ * Google Analytics loads only after Accept, with ad features off (no Google signals, no ad cookies).
+ *
+ * Own visits: open any page with ?skip_analytics=1 and this browser sends nothing and never sees the bar;
+ * ?skip_analytics=0 undoes it.
+ *
+ * Other scripts can count an action with
+ *   document.dispatchEvent(new CustomEvent("site:track", { detail: { event: "newsletter_subscribed" } }))
+ */
+import { analyticsConfig } from "@/config/analytics";
+
+const enabled = Boolean(analyticsConfig.posthogToken);
+---
+
+{
+  enabled && (
+    <div
+      class="visit-bar"
+      data-site-analytics
+      data-posthog-token={analyticsConfig.posthogToken}
+      data-posthog-host={analyticsConfig.posthogHost}
+      data-posthog-ui-host={analyticsConfig.posthogUiHost}
+      data-ga-id={analyticsConfig.googleAnalyticsId}
+      role="region"
+      aria-label="Learning from your visit"
+      hidden
+    >
+      <div class="visit-bar-inner">
+        <p>
+          Can I learn from your visit? I'd save your clicks and scrolling on this site, never what you type.{" "}
+          <a href="/privacy/#analytics">Privacy policy</a>
+        </p>
+        <div class="visit-bar-buttons">
+          <button type="button" class="btn btn-solid" data-visit-accept>
+            Accept
+          </button>
+          <button type="button" class="btn btn-outline" data-visit-decline>
+            No thanks
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+<script>
+  const ANSWERED = "ailikeimfive_visit_bar";
+  const OWN_VISIT = "skip_analytics";
+
+  const stored = (key: string) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  const store = (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Storage refused (private mode): the bar comes back on the next page.
+    }
+  };
+
+  // Sets or clears the own-visit mark from the page address (?skip_analytics=1 or =0).
+  const applyOwnVisitFlag = () => {
+    const flag = new URL(window.location.href).searchParams.get(OWN_VISIT);
+    try {
+      if (flag === "1") localStorage.setItem(OWN_VISIT, "1");
+      if (flag === "0") localStorage.removeItem(OWN_VISIT);
+    } catch {
+      // Storage refused: the mark cannot be kept.
+    }
+  };
+
+  // Google Analytics, only after Accept: analytics cookies on, every ad feature off.
+  const startGoogleAnalytics = (id: string) => {
+    if (!id || (window as any).__gaStarted) return;
+    (window as any).__gaStarted = true;
+    const w = window as any;
+    w.dataLayer = w.dataLayer || [];
+    w.gtag = function gtag() {
+      // gtag.js reads the arguments object itself.
+      // eslint-disable-next-line prefer-rest-params
+      w.dataLayer.push(arguments);
+    };
+    w.gtag("consent", "default", {
+      analytics_storage: "granted",
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+    });
+    w.gtag("js", new Date());
+    w.gtag("config", id, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+    document.head.appendChild(script);
+  };
+
+  const start = async () => {
+    const bar = document.querySelector<HTMLElement>("[data-site-analytics]");
+    if (!bar) return;
+    applyOwnVisitFlag();
+    if (stored(OWN_VISIT) === "1") return;
+
+    const { posthogToken, posthogHost, posthogUiHost, gaId = "" } = bar.dataset;
+    const answer = stored(ANSWERED);
+    if (!answer) bar.hidden = false;
+    if (answer === "accepted") startGoogleAnalytics(gaId);
+
+    const { default: posthog } = await import("posthog-js/dist/module.full.no-external");
+    posthog.init(posthogToken!, {
+      api_host: posthogHost,
+      ui_host: posthogUiHost,
+      cookieless_mode: "on_reject",
+      disable_external_dependency_loading: true,
+      disable_surveys: true,
+      person_profiles: "identified_only",
+      session_recording: { maskAllInputs: true },
+    });
+    if (posthog.get_explicit_consent_status() === "pending") posthog.opt_out_capturing();
+
+    const track = (event: string, properties: Record<string, unknown> = {}) => {
+      posthog.capture(event, properties);
+      (window as any).gtag?.("event", event, properties);
+    };
+
+    document.addEventListener("site:track", (e) => {
+      const detail = (e as CustomEvent).detail || {};
+      if (detail.event) track(detail.event, detail.properties);
+    });
+
+    const close = (choice: "accepted" | "declined") => {
+      bar.hidden = true;
+      store(ANSWERED, choice);
+      posthog.capture("visit_bar_answered", { answer: choice });
+    };
+
+    bar.querySelector("[data-visit-accept]")?.addEventListener("click", () => {
+      close("accepted");
+      posthog.opt_in_capturing();
+      startGoogleAnalytics(gaId);
+    });
+    bar.querySelector("[data-visit-decline]")?.addEventListener("click", () => close("declined"));
+  };
+
+  start();
+</script>
+
+<style>
+  .visit-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    background: var(--card);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08);
+    line-height: 1.45;
+  }
+
+  .visit-bar[hidden] {
+    display: none;
+  }
+
+  .visit-bar-inner {
+    max-width: var(--layout-content);
+    margin: 0 auto;
+    padding: 0.8rem var(--gutter);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    align-items: center;
+  }
+
+  .visit-bar p {
+    margin: 0;
+    flex: 1 1 20rem;
+    font-size: 0.9rem;
+    color: var(--foreground);
+  }
+
+  .visit-bar a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .visit-bar-buttons {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .visit-bar-buttons .btn {
+    padding: 0.55rem 1.1rem;
+  }
+
+  :global(body:has(.visit-bar:not([hidden]))) {
+    padding-bottom: 6rem;
+  }
+
+  @media (max-width: 40rem) {
+    .visit-bar-inner {
+      gap: 0.5rem;
+    }
+
+    .visit-bar p {
+      flex-basis: 100%;
+      font-size: 0.85rem;
+    }
+  }
+</style>
