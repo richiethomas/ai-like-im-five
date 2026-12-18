@@ -24,18 +24,26 @@ const allPosts = visiblePosts(await getCollection("posts"));
       <div class="prose">
         <h2 id="analytics">What is collected</h2>
         <p>
-          I use PostHog to see how people read this site: which pages they open, where they came from, what they
-          click, how far they scroll, and where they leave. It does not keep your IP address, and it uses no cookies
-          unless you click Accept on the bar at the bottom of the page.
+          I use PostHog and Google Analytics to see how people read this site: which pages they open, where they came
+          from, what they click, how far they scroll, and where they leave. PostHog also records visits, with anything
+          you type hidden, and sets a cookie that holds a random number so your visits can be linked. The cookie lasts a
+          year. PostHog does not keep your IP address. Google Analytics sets its own cookies, which last up to 2 years.
+          Its ad features are off.
         </p>
         <p>
-          If you click Accept, PostHog also records your visits, with anything you type hidden, and sets a cookie
-          that holds a random number so your visits can be linked. The cookie lasts a year. Google Analytics then also counts your
-          visits, with its own cookies that last up to 2 years. Its ad features are off. No thanks changes nothing:
-          your visits are still counted with no cookies.
+          If you are in the EU, the UK, or Switzerland, a bar at the bottom of the page asks first. Until you click
+          Accept, PostHog counts your visit with no cookies and no recording, and Google Analytics stays off. Anywhere
+          else, a browser that sends Global Privacy Control gets the same.
         </p>
         <p>
           Cloudflare, which hosts this site, also counts page visits with no cookies.
+        </p>
+        <p>
+          To turn off PostHog and Google Analytics in this browser, click the button below.
+        </p>
+        <p>
+          <button type="button" class="btn btn-outline" data-stop-counting>Turn off PostHog and Google Analytics</button>
+          <span class="stop-counting-status" role="status" data-stop-counting-status></span>
         </p>
         <p>
           If you subscribe to new-post
@@ -71,4 +79,40 @@ const allPosts = visiblePosts(await getCollection("posts"));
     </div>
   </main>
   <SiteFooter />
+  <script is:inline>
+    /* Sets the same mark as ?skip_analytics=1 (SiteAnalytics.astro): no analytics loads in this browser again. */
+    document.querySelectorAll("[data-stop-counting]").forEach((button) => {
+      const status = document.querySelector("[data-stop-counting-status]");
+      const say = (text) => {
+        if (status) status.textContent = text;
+      };
+      let off = false;
+      try {
+        off = localStorage.getItem("skip_analytics") === "1";
+      } catch {}
+      if (off) say("PostHog and Google Analytics are off in this browser.");
+      button.addEventListener("click", () => {
+        try {
+          localStorage.setItem("skip_analytics", "1");
+          document.cookie.split(";").forEach((c) => {
+            const name = c.split("=")[0].trim();
+            if (name.startsWith("ph_") || name.startsWith("_ga")) {
+              document.cookie = `${name}=; Max-Age=0; path=/`;
+              document.cookie = `${name}=; Max-Age=0; path=/; domain=.${location.hostname.replace(/^www\./, "")}`;
+            }
+          });
+          say("Done. PostHog and Google Analytics are off in this browser.");
+        } catch {
+          say("Your browser would not save this choice. Blocking cookies for this site does the same.");
+        }
+      });
+    });
+  </script>
+  <style>
+    .stop-counting-status {
+      margin-left: 0.75rem;
+      font-size: 0.875rem;
+      color: var(--muted-foreground);
+    }
+  </style>
 </BaseLayout>
