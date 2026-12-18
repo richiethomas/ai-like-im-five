@@ -11,5 +11,5 @@ export const analyticsConfig = {
   posthogToken: "phc_n9SvbYYMPFX3UczJtErM6yyfMX6dZG3UjL8wzJTffbb5",
   posthogHost: "/ingest",
   posthogUiHost: "https://us.posthog.com",
-  googleAnalyticsId: "",
+  googleAnalyticsId: "G-P1MLGFRFZ3",
 };
