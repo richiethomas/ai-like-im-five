@@ -100,6 +100,14 @@ const isDemo = isEnabled && action.length === 0;
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.ok) {
+              document.dispatchEvent(
+                new CustomEvent("site:track", {
+                  detail: {
+                    event: "newsletter_subscribed",
+                    properties: { already_subscribed: data.code === "already-subscribed" },
+                  },
+                })
+              );
               say(
                 data.code === "already-subscribed"
                   ? "You're already on the list."

@@ -1,5 +1,6 @@
 ---
 import { siteConfig } from "@/config/site";
+import SiteAnalytics from "@/components/SiteAnalytics.astro";
 import "@/styles/global.css";
 
 interface Props {
@@ -131,5 +132,6 @@ const schema = structuredData ?? defaultStructuredData;
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
     <slot />
+    <SiteAnalytics />
   </body>
 </html>

@@ -17,15 +17,36 @@ const allPosts = visiblePosts(await getCollection("posts"));
         <p class="eyebrow">Privacy</p>
         <h1 class="pagehead-title">Privacy policy</h1>
         <p class="pagehead-description">
-          Starter copy describing what a publication may collect and how it is used. Replace it with
-          your own policy before going live.
+          What this site collects, and why.
         </p>
       </header>
 
       <div class="prose">
-        <h2>What is collected</h2>
+        <h2 id="analytics">What is collected</h2>
         <p>
-          This site is statically generated and sets no cookies of its own. If you subscribe to new-post
+          I use PostHog and Google Analytics to see how people read this site: which pages they open, where they came
+          from, what they click, how far they scroll, and where they leave. PostHog also records visits, with anything
+          you type hidden, and sets a cookie that holds a random number so your visits can be linked. The cookie lasts a
+          year. PostHog does not keep your IP address. Google Analytics sets its own cookies, which last up to 2 years.
+          Its ad features are off.
+        </p>
+        <p>
+          If you are in the EU, the UK, or Switzerland, a bar at the bottom of the page asks first. Until you click
+          Accept, PostHog counts your visit with no cookies and no recording, and Google Analytics stays off. Anywhere
+          else, a browser that sends Global Privacy Control gets the same.
+        </p>
+        <p>
+          Cloudflare, which hosts this site, also counts page visits with no cookies.
+        </p>
+        <p>
+          To turn off PostHog and Google Analytics in this browser, click the button below.
+        </p>
+        <p>
+          <button type="button" class="btn btn-outline" data-stop-counting>Turn off PostHog and Google Analytics</button>
+          <span class="stop-counting-status" role="status" data-stop-counting-status></span>
+        </p>
+        <p>
+          If you subscribe to new-post
           emails, your email address is sent to and stored by <a href="https://buttondown.com">Buttondown</a>,
           the newsletter service this site uses. The contact form likewise sends what you submit to the
           configured provider.
@@ -33,15 +54,17 @@ const allPosts = visiblePosts(await getCollection("posts"));
 
         <h2>How it is used</h2>
         <p>
-          Submitted details are used only to reply to you or to send the emails you asked for. They
-          are not sold or shared for advertising. Every newsletter email includes an unsubscribe link,
+          Submitted details are used only to reply to you or to send the emails you asked for. Visit data is used
+          only to see which explanations people read and where they get stuck. None of it is sold or shared for
+          advertising. Every newsletter email includes an unsubscribe link,
           and unsubscribing removes your address from the list.
         </p>
 
         <h2>Your reading preference</h2>
         <p>
           The light or dark reading mode you pick is stored in your browser's local storage under
-          <code>monograph-theme</code>. It never leaves your device and you can clear it at any time.
+          <code>monograph-theme</code>. Your answer on the bar about your visit is stored there too. Neither leaves
+          your device, and you can clear them at any time.
         </p>
 
         <h2>Contact</h2>
@@ -56,4 +79,40 @@ const allPosts = visiblePosts(await getCollection("posts"));
     </div>
   </main>
   <SiteFooter />
+  <script is:inline>
+    /* Sets the same mark as ?skip_analytics=1 (SiteAnalytics.astro): no analytics loads in this browser again. */
+    document.querySelectorAll("[data-stop-counting]").forEach((button) => {
+      const status = document.querySelector("[data-stop-counting-status]");
+      const say = (text) => {
+        if (status) status.textContent = text;
+      };
+      let off = false;
+      try {
+        off = localStorage.getItem("skip_analytics") === "1";
+      } catch {}
+      if (off) say("PostHog and Google Analytics are off in this browser.");
+      button.addEventListener("click", () => {
+        try {
+          localStorage.setItem("skip_analytics", "1");
+          document.cookie.split(";").forEach((c) => {
+            const name = c.split("=")[0].trim();
+            if (name.startsWith("ph_") || name.startsWith("_ga")) {
+              document.cookie = `${name}=; Max-Age=0; path=/`;
+              document.cookie = `${name}=; Max-Age=0; path=/; domain=.${location.hostname.replace(/^www\./, "")}`;
+            }
+          });
+          say("Done. PostHog and Google Analytics are off in this browser.");
+        } catch {
+          say("Your browser would not save this choice. Blocking cookies for this site does the same.");
+        }
+      });
+    });
+  </script>
+  <style>
+    .stop-counting-status {
+      margin-left: 0.75rem;
+      font-size: 0.875rem;
+      color: var(--muted-foreground);
+    }
+  </style>
 </BaseLayout>
